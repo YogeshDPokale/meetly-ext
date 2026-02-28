@@ -1,0 +1,4 @@
+[env]
+# Required for whisper-rs-sys bindgen to find libclang
+# Install LLVM from: winget install LLVM.LLVM
+LIBCLANG_PATH = "C:\\Program Files\\LLVM\\bin"

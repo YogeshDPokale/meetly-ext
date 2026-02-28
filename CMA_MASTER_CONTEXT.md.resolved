@@ -1,0 +1,220 @@
+# CMA — Master Build Context
+> **Purpose:** Single source of truth for continuing CMA development on top of the cloned Meetily repo.
+
+---
+
+## 1. What We Are Building
+
+**Cognitive Meeting Assistant (CMA)** — a user-only, invisible, privacy-first AI that:
+- **Pre-meeting:** prepares you with context, risks, and suggested questions
+- **In-meeting:** silently listens, detects question gaps, surfaces decisions/risks on demand, answers recall queries mid-call
+- **Post-meeting:** produces structured, editable summaries with decisions, commitments, follow-up actions
+
+**Core User Promise:**
+> "I go into meetings better prepared, ask better questions, miss nothing important, and leave with clear next steps — without extra effort."
+
+**What makes it different from Meetily / Otter / Granola:**
+Meetily records and summarizes. CMA *coaches you in real time*. It answers: *"What should I ask right now?"*
+
+---
+
+## 2. The PRD — Key Requirements
+
+### Design Principles (Non-Negotiable)
+1. **Invisible by default** — no bot joins, no one else sees it
+2. **Silent by default** — never auto-speaks or auto-interrupts
+3. **User pull > AI push** — user triggers with hotkey/button; AI never pushes uninvited
+4. **Privacy-first** — 100% local processing option; GDPR/HIPAA compliant by design
+5. **Human-in-the-loop** — all outputs are editable, all actions need user approval
+6. **Context over modes** — adapts internally (no visible mode switching)
+
+### In-Meeting Core Features (§7) — The Core Differentiator
+| Feature | Description |
+|---|---|
+| **Always-on intelligence** | Live transcription, speaker role inference, topic segmentation, decision detection, risk tracking |
+| **Question Gap Detection** | Detects ambiguous statements, undefined metrics, ownership gaps, assumptions → builds ranked question stack |
+| **User Pull** | Hotkey/button triggers → 2–4 ranked question suggestions in < 2s |
+| **Recall & Q&A** | *"What did they say about budget?"* → answered silently from transcript |
+| **Advisory Mode** | On-demand insights, risks, clarifications, suggested phrasing |
+| **Adaptive Role Emphasis** | Internally adapts for PM / CTO / Founder / Sales context |
+
+### Post-Meeting Output (§8)
+- Executive summary (what happened, what changed, why it matters)
+- Decisions & commitments with owners
+- Risks & gaps (open questions, assumptions)
+- Questions still needing to be asked
+- Suggested next actions (draft follow-ups)
+
+### POC Success Metrics (§13)
+- ⏱ Latency **< 2000ms** end-to-end
+- ❓ Question quality **≥ 70%** usefulness
+- 📋 Decision detection **≥ 80%** accuracy
+
+---
+
+## 3. The POC We Built (`poc/` folder)
+
+### Pipeline
+```
+Mic → STT → Rolling Context (10min window) → LLM → Terminal Overlay
+```
+
+### Files & Their Roles
+| File | Role |
+|---|---|
+| [main.py](file:///c:/Users/yoges/Desktop/wrokspace/CMA/poc/main.py) | Entry point, hotkey loop (`Q/R/S/X`), terminal UI, post-meeting summary |
+| [audio.py](file:///c:/Users/yoges/Desktop/wrokspace/CMA/poc/audio.py) | PyAudio mic capture → thread-safe queue |
+| [stt.py](file:///c:/Users/yoges/Desktop/wrokspace/CMA/poc/stt.py) | STT abstraction: Google (free), Groq Whisper (free), Deepgram (paid) |
+| [context.py](file:///c:/Users/yoges/Desktop/wrokspace/CMA/poc/context.py) | In-memory transcript store; tracks decisions, risks, questions asked |
+| [llm.py](file:///c:/Users/yoges/Desktop/wrokspace/CMA/poc/llm.py) | LLM abstraction: Groq Llama (default), Claude Haiku, Ollama; [MeetingIntelligence](file:///c:/Users/yoges/Desktop/wrokspace/CMA/poc/llm.py#200-272) class |
+| [prompts/system.xml](file:///c:/Users/yoges/Desktop/wrokspace/CMA/poc/prompts/system.xml) | Core AI identity and behavior instructions |
+| [prompts/question_gap.xml](file:///c:/Users/yoges/Desktop/wrokspace/CMA/poc/prompts/question_gap.xml) | Template for question gap detection → returns ranked JSON |
+| [prompts/recall.xml](file:///c:/Users/yoges/Desktop/wrokspace/CMA/poc/prompts/recall.xml) | Template for mid-meeting recall Q&A |
+
+### Hotkey Controls
+- `Q` → Pull 2–4 ranked question suggestions (< 2s)
+- `R` → Type a recall query ("What did they say about X?")
+- `S` → Show current decisions/risks/elapsed time
+- `X` → Exit + print full post-meeting summary
+
+### LLM Response Format (question gap)
+```json
+{
+  "questions": [
+    {"rank": 1, "text": "...", "target": "client", "trigger": "..."},
+    {"rank": 2, "text": "...", "target": "room", "trigger": "..."}
+  ],
+  "decisions_detected": ["..."],
+  "risks_detected": ["..."],
+  "segment_summary": "..."
+}
+```
+
+### What the POC Proved
+- The core question gap detection loop works
+- Groq + Llama 3.3 70B achieves ~300–600ms LLM latency (well under 2s gate)
+- Rolling context (10-min window) prevents prompt bloat
+- The terminal UI is viable for proof-of-concept but needs to become a proper overlay
+
+---
+
+## 4. Meetily — What It Is & What We Can Use
+
+### What Meetily Does
+- **Local transcription** via Whisper/Parakeet (Rust — 4x faster than Python Whisper)
+- **Speaker diarization** (tells who is speaking)
+- **Mic + System audio capture** simultaneously (critical — Meetily hears ALL participants, not just you)
+- **AI summaries** via Ollama, Claude, Groq, OpenRouter, or custom OpenAI-compatible endpoint
+- **GPU acceleration** (CUDA, Vulkan, Apple Metal/CoreML) — auto-detected, no config needed
+- **Desktop app** built with Tauri (Rust backend + Next.js frontend)
+- MIT Licensed — fully free to fork and modify
+
+### What Meetily Does NOT Do (= CMA's value-add)
+| Missing in Meetily | What CMA Adds |
+|---|---|
+| ❌ No real-time question gap detection | ✅ Ranked question suggestions on-demand |
+| ❌ No in-meeting coaching or advice | ✅ Risks, clarifications, phrasing suggestions |
+| ❌ No mid-meeting recall Q&A | ✅ "What did they say about budget?" answered live |
+| ❌ No adaptive role emphasis | ✅ PM / CTO / Founder / Sales context |
+| ❌ No pre-meeting brief | ✅ PRD §6: automated prep with context + questions |
+| ❌ No question gap stack | ✅ Builds internal ranked question bank from transcript |
+
+### Meetily Tech Stack (repo structure)
+- **Backend:** Rust (Tauri), handles audio capture + transcription pipeline
+- **Frontend:** Next.js (React) — this is where the UI/overlay panels live
+- **Transcription:** `whisper.cpp` or `parakeet` model inference (local)
+- **AI Summaries:** HTTP call to configurable LLM endpoint
+
+---
+
+## 5. Build Strategy — CMA on Top of Meetily
+
+### Core Approach
+**Use Meetily as the infrastructure layer. Add CMA's intelligence layer on top.**
+
+```
+[Meetily Layer — Keep As Is]
+  Mic + System Audio Capture (Rust)
+  Real-time Transcription → Parakeet/Whisper (Rust, GPU-accelerated)
+  Speaker Diarization
+  Tauri Desktop App Shell
+
+[CMA Layer — Build On Top]
+  Rolling Transcript Context (port from context.py)
+  Question Gap Detection (port from llm.py + prompts/)
+  Recall Q&A
+  Decision/Risk Tracking
+  Pre-Meeting Brief (new — §6 PRD)
+  In-Meeting Overlay Panel (new UI in Next.js frontend)
+  Post-Meeting Summary (enhanced from POC)
+```
+
+### What to Build in the Meetily Repo
+
+#### A. Wire the rolling transcript into CMA context
+- Meetily produces a live transcript stream — hook into it and feed [MeetingContext](file:///c:/Users/yoges/Desktop/wrokspace/CMA/poc/context.py#19-109) (from [context.py](file:///c:/Users/yoges/Desktop/wrokspace/CMA/poc/context.py))
+- The rolling 10-minute window logic is already built in the POC
+
+#### B. Add a sidebar/overlay panel in the Next.js frontend
+- A collapsible right-side panel showing:
+  - Question suggestions (on `Q` trigger)
+  - Detected decisions & risks (live updated)
+  - Recall query input box
+  - Meeting state (elapsed time, topics detected)
+- The panel should be toggleable and invisible by default (PRD §4.1)
+
+#### C. Port the LLM intelligence layer
+- Move [llm.py](file:///c:/Users/yoges/Desktop/wrokspace/CMA/poc/llm.py) logic into a Node.js/TypeScript service (or keep as Python microservice called via HTTP)
+- Keep the same prompt templates ([system.xml](file:///c:/Users/yoges/Desktop/wrokspace/CMA/poc/prompts/system.xml), [question_gap.xml](file:///c:/Users/yoges/Desktop/wrokspace/CMA/poc/prompts/question_gap.xml), [recall.xml](file:///c:/Users/yoges/Desktop/wrokspace/CMA/poc/prompts/recall.xml))
+- Keep the same 3 backends: Ollama (local), Groq, Claude — selectable in settings
+
+#### D. Add the pre-meeting brief (new feature per PRD §6)
+- Triggered when a meeting is detected or user clicks "Start Meeting"
+- Pull: meeting title, participants, any linked context
+- Ask LLM: likely goals, common risks for this meeting type, 3 suggested prep questions
+
+### Priority Order
+1. **P0:** Wire transcript → rolling context → question gap detection (the POC logic, in Meetily's app)
+2. **P0:** In-meeting overlay panel (Next.js UI) with `Q` trigger to pull questions
+3. **P1:** Recall Q&A panel input
+4. **P1:** Decision/risk tracker display (live updating)
+5. **P2:** Post-meeting summary (enhanced with CMA's structured format)
+6. **P3:** Pre-meeting brief (new)
+
+---
+
+## 6. Key Design Constraints to Always Keep In Mind
+
+- **Never auto-push suggestions** — only respond to explicit user action (hotkey or button click)
+- **Never speak out loud** — text only, inside the overlay
+- **Suggestions < 2s** — LLM must respond in under 2 seconds (use Groq or local Ollama)
+- **No cloud data without consent** — default to Ollama/local; only send to cloud if user opts in
+- **All outputs editable** — user can modify summaries, decisions, etc. before saving
+- **No visible bot in the meeting** — CMA is invisible to other participants
+
+---
+
+## 7. API Keys & Config Reference
+
+```env
+# In .env (from POC)
+LLM_BACKEND=groq          # groq | claude | ollama
+GROQ_API_KEY=...          # Free at console.groq.com
+GROQ_MODEL=llama-3.3-70b-versatile
+ANTHROPIC_API_KEY=...     # Optional — Claude Haiku
+OLLAMA_MODEL=qwen2.5:14b  # For local/privacy mode
+
+STT_BACKEND=google        # google | groq_whisper | deepgram
+DEEPGRAM_API_KEY=...      # Optional - paid, best latency
+```
+
+In Meetily's context, the LLM config will move to the app's settings UI, but the same backends apply.
+
+---
+
+## 8. References
+- **CMA PRD:** [c:\Users\yoges\Desktop\wrokspace\CMA\PRD.md](file:///c:/Users/yoges/Desktop/wrokspace/CMA/PRD.md)
+- **CMA POC:** `c:\Users\yoges\Desktop\wrokspace\CMA\poc\`
+- **Meetily Repo (cloned):** Your local Meetily clone
+- **Meetily GitHub:** https://github.com/Zackriya-Solutions/meetily
+- **Meetily Architecture Docs:** `docs/architecture.md` (in cloned repo)
